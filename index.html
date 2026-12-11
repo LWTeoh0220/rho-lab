@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correlation lab</title>
+<meta name="claude:search" content="An interactive correlation coefficient lab for a probability poster. Drag a slider to change rho and watch a scatter plot and the variance of X+Y and X−Y update, watch simulated points stream in while the sample correlation converges, tap to add your own points, see how a differential pair cancels shared noise, and set one r for all four shapes of Anscombe's quartet and see four very different data sets with identical statistics. Clean light layout in navy and orange, made for phones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,700&family=STIX+Two+Text:ital@0;1&display=swap">
+<style>
+/* VOICE: a clear, friendly lab bench for one idea — calm, exact, playful only in motion
+   IDEA: the poster's companion instrument: a live scatter plot you can steer
+   PICTURE: one large canvas per mode, readouts beside it as meters
+   COLOUR and TYPE: poster palette — paper, ink, navy for "together", orange for "opposite"; Source Serif titles, Inter body, STIX for math
+   LAYOUT: tabs on top, picture first, controls under it; two columns above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#F5F3EE,#11171E);--card:light-dark(#FFFFFF,#1A222C);--ink:light-dark(#16202A,#EEF1F4);--soft:light-dark(#4A5561,#A9B4BF);--line:light-dark(#D9D5C9,#2E3A47);--navy:light-dark(#1F4E79,#7FB0DD);--org:light-dark(#C2571A,#F0955E);--navyBg:light-dark(#EAF0F6,#1C2D3E);--orgBg:light-dark(#FBEDE4,#3A2519)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.m{font-family:'STIX Two Text',serif}.m i,i.m{font-style:italic}
+h1,h2{font-family:'Source Serif 4',serif;line-height:1.08;text-wrap:balance;margin:0}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px max(5vw,16px) 10px;max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(28px,6vw,44px)}
+header p{margin:6px 0 0;color:var(--soft)}
+nav{display:flex;gap:8px;padding:12px max(5vw,16px);max-width:1240px;margin:0 auto;overflow-x:auto}
+nav button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header>
+<h1>Play with <span class="m"><i>ρ</i></span>: the correlation lab</h1>
+<p>Companion to the Group 5 poster · Correlation coefficient &amp; variance of a sum</p>
+</header>
+<nav role="tablist" aria-label="Modes">
+<button role="tab" id="t-slide" aria-selected="true" aria-controls="p-slide">1 · Slide <span class="m"><i>ρ</i></span></button>
+<button role="tab" id="t-live" aria-selected="false" aria-controls="p-live">2 · Points stream in</button>
+<button role="tab" id="t-noise" aria-selected="false" aria-controls="p-noise">3 · Cancel noise</button>
+<button role="tab" id="t-anscombe" aria-selected="false" aria-controls="p-anscombe">4 · Anscombe's quartet</button>
+</nav>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px}
+.panel{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.panel{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}}
+.panel[hidden]{display:none}
+.fig{position:relative;background:var(--card);border:2px solid var(--line);border-radius:18px;aspect-ratio:1/1;max-height:72vh;width:100%;touch-action:manipulation}
+.fig.wide{aspect-ratio:16/10}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:16px}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 18px}
+.box h2{font-size:22px;margin-bottom:8px}
+.big{font-family:'STIX Two Text',serif;font-size:clamp(34px,8vw,48px);line-height:1;white-space:nowrap}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+label.sl{display:block;font-weight:600;margin-bottom:6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--navy)}
+.meter{margin:8px 0}
+.meter .lab{display:flex;justify-content:space-between;font-size:15px}
+.meter .tr{height:14px;border-radius:7px;background:var(--bg);overflow:hidden;margin-top:4px}
+.meter .fl{height:100%;border-radius:7px;transition:width .15s}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.btns button.pri{background:var(--navy);border-color:var(--navy);color:var(--card)}
+.note{font-size:14px;color:var(--soft);margin:6px 0 0}
+.eq{font-family:'STIX Two Text',serif;font-size:19px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+</style>
+<main>
+
+<section class="panel" id="p-slide" role="tabpanel" aria-labelledby="t-slide">
+<div class="fig"><canvas id="c1" role="img" aria-label="Scatter plot of 300 points whose correlation follows the slider"></canvas></div>
+<div class="side">
+<div class="box">
+<label class="sl" for="r1">Target correlation <span class="m"><i>ρ</i></span> = <span id="r1v">0.60</span></label>
+<input type="range" id="r1" min="-1" max="1" step="0.01" value="0.6">
+<div class="btns">
+<button data-p="-1">−1</button><button data-p="-0.6">−0.6</button><button data-p="0">0</button><button data-p="0.6">0.6</button><button data-p="1">1</button>
+</div>
+</div>
+<div class="box">
+<div class="row"><h2>Sample <span class="m"><i>r</i></span></h2><div class="big" id="r1s">0.60</div></div>
+<p class="note">Computed live from the 300 points (each with variance 1). It stays close to <span class="m"><i>ρ</i></span>, with a little sampling wobble.</p>
+</div>
+<div class="box">
+<h2>What <span class="m"><i>ρ</i></span> does to a sum</h2>
+<div class="eq">Var(<i>X</i>±<i>Y</i>) = 1 + 1 ± 2<i>ρ</i></div>
+<div class="meter"><div class="lab"><span>Var(<i>X</i>+<i>Y</i>)</span><b id="vp">3.20</b></div><div class="tr"><div class="fl" id="vpb" style="background:var(--navy)"></div></div></div>
+<div class="meter"><div class="lab"><span>Var(<i>X</i>−<i>Y</i>)</span><b id="vm">0.80</b></div><div class="tr"><div class="fl" id="vmb" style="background:var(--org)"></div></div></div>
+<p class="note">Bars run from 0 to 4. At <span class="m"><i>ρ</i> = 1</span> the difference has zero variance; at <span class="m"><i>ρ</i> = −1</span> the sum does.</p>
+</div>
+</div>
+</section>
+
+<section class="panel" id="p-live" role="tabpanel" aria-labelledby="t-live" hidden>
+<div>
+<div class="fig"><canvas id="c2" role="img" aria-label="Points appearing one by one; tap to add your own point"></canvas></div>
+<p class="note">Tap or click anywhere on the plot to drop your own point and watch <span class="m"><i>r</i></span> jump.</p>
+</div>
+<div class="side">
+<div class="box">
+<div class="row"><h2>Sample <span class="m"><i>r</i></span></h2><div class="big" id="r2s">—</div></div>
+<div class="row" style="font-size:15px;color:var(--soft)"><span>points: <b id="n2" style="color:var(--ink)">0</b></span><span>target <span class="m"><i>ρ</i></span>: <b id="t2" style="color:var(--ink)">0.70</b></span></div>
+<div class="fig wide" style="margin-top:10px;aspect-ratio:2/1"><canvas id="c3" role="img" aria-label="Line chart of sample r as points are added, converging to the target"></canvas></div>
+<div class="legend" style="margin-top:6px"><span style="--c:var(--navy)">sample <i>r</i></span><span style="--c:var(--org)">target <i>ρ</i></span></div>
+</div>
+<div class="box">
+<label class="sl" for="r2">Target <span class="m"><i>ρ</i></span></label>
+<input type="range" id="r2" min="-1" max="1" step="0.05" value="0.7">
+<div class="btns">
+<button class="pri" id="play">Pause</button><button id="reset">Restart</button><button id="mystery">Mystery <span class="m"><i>ρ</i></span></button>
+</div>
+<p class="note" id="mnote">Few points → <span class="m"><i>r</i></span> swings a lot. Many points → it settles near <span class="m"><i>ρ</i></span> (law of large numbers).</p>
+</div>
+</div>
+</section>
+
+<section class="panel" id="p-noise" role="tabpanel" aria-labelledby="t-noise" hidden>
+<div>
+<div class="fig wide"><canvas id="c4" role="img" aria-label="Three waveforms: wire 1, wire 2 and the received difference signal"></canvas></div>
+<div class="legend" style="margin-top:8px"><span style="--c:#8A9BAC">wire 1 = signal + <i>N</i>₁</span><span style="--c:#B9A08C">wire 2 = −signal + <i>N</i>₂</span><span style="--c:var(--navy)">received = (wire 1 − wire 2)/2</span></div>
+</div>
+<div class="side">
+<div class="box">
+<label class="sl" for="r4">Noise correlation between the wires <span class="m"><i>ρ</i></span> = <span id="r4v">0.90</span></label>
+<input type="range" id="r4" min="-1" max="1" step="0.01" value="0.9">
+<p class="note">Twisted wires sit side by side, so outside interference hits both the same way: <span class="m"><i>ρ</i></span> near 1.</p>
+</div>
+<div class="box">
+<h2>Leftover noise</h2>
+<div class="eq">Var(<i>N</i>₁ − <i>N</i>₂) = 2<i>σ</i>²(1 − <i>ρ</i>)</div>
+<div class="meter"><div class="lab"><span>formula (<span class="m"><i>σ</i>² = 1</span>)</span><b id="nf">0.20</b></div><div class="tr"><div class="fl" id="nfb" style="background:var(--org)"></div></div></div>
+<div class="meter"><div class="lab"><span>measured on screen</span><b id="nm">—</b></div><div class="tr"><div class="fl" id="nmb" style="background:var(--navy)"></div></div></div>
+<p class="note">Bars run from 0 to 4. Slide to <span class="m"><i>ρ</i> = 1</span> and the received signal comes out perfectly clean.</p>
+</div>
+</div>
+</section>
+
+<section class="panel" id="p-anscombe" role="tabpanel" aria-labelledby="t-anscombe" hidden>
+<style>
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qc{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;aspect-ratio:1/1}
+.qc canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:none}
+.qt{position:absolute;left:10px;top:6px;font-weight:700;font-size:15px;pointer-events:none}
+.qr{position:absolute;right:10px;top:6px;font-family:'STIX Two Text',serif;font-size:17px;pointer-events:none}
+.qcap{position:absolute;left:10px;bottom:6px;right:10px;font-size:12px;color:var(--soft);pointer-events:none}
+table.at{width:100%;border-collapse:collapse;font-size:15px}
+.at th,.at td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.at th:first-child,.at td:first-child{text-align:left}
+</style>
+<div>
+<div class="quad">
+<div class="qc"><canvas data-q="0" role="img" aria-label="Set I: straight line plus noise"></canvas><span class="qt">I</span><span class="qr" data-qr="0"></span><span class="qcap">line + noise</span></div>
+<div class="qc"><canvas data-q="1" role="img" aria-label="Set II: a smooth curve"></canvas><span class="qt">II</span><span class="qr" data-qr="1"></span><span class="qcap">smooth curve</span></div>
+<div class="qc"><canvas data-q="2" role="img" aria-label="Set III: a perfect line with one outlier"></canvas><span class="qt">III</span><span class="qr" data-qr="2"></span><span class="qcap">perfect line + 1 outlier</span></div>
+<div class="qc"><canvas data-q="3" role="img" aria-label="Set IV: no relation except one extreme point"></canvas><span class="qt">IV</span><span class="qr" data-qr="3"></span><span class="qcap">one extreme point</span></div>
+</div>
+<p class="note">All four plots follow the slider. You can also drag any point in any plot.</p>
+</div>
+<div class="side">
+<div class="box">
+<label class="sl" for="ar">Target <span class="m"><i>r</i></span> for all four sets = <span id="arv">0.82</span></label>
+<input type="range" id="ar" min="-0.95" max="0.95" step="0.01" value="0.816">
+<div class="btns">
+<button data-ar="-0.8">−0.8</button><button data-ar="0">0</button><button data-ar="0.5">0.5</button><button data-ar="0.816" class="pri">0.816 (original)</button>
+</div>
+<p class="note">Try <span class="m"><i>r</i> = 0</span>: set II is a perfect parabola, completely determined by <i>x</i>, yet <span class="m"><i>r</i> = 0</span>.</p>
+</div>
+<div class="box">
+<h2>Same numbers, different pictures</h2>
+<table class="at"><thead><tr><th scope="col">Set</th><th scope="col"><i>r</i></th><th scope="col">mean <i>y</i></th><th scope="col"><i>s<sub>y</sub></i>²</th><th scope="col">Var(<i>x</i>+<i>y</i>)</th></tr></thead><tbody id="atb"></tbody></table>
+<p class="note">Every set keeps mean <i>x</i> = 9 and <span class="m"><i>s<sub>x</sub></i>² = 11</span>. Since Var(<i>x</i>+<i>y</i>) = <span class="m"><i>s<sub>x</sub></i>² + <i>s<sub>y</sub></i>² + 2<i>r s<sub>x</sub>s<sub>y</sub></i></span>, it matches too. Always plot the data.</p>
+<div class="btns" style="margin-top:8px"><button id="a-reset">Reset dragged points</button></div>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color||'#1F4E79'};
+let seed=20261215;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const gauss=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())};
+const fit=c=>{const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,w,h}};
+const corr=(xs,ys)=>{const n=xs.length;if(n<3)return NaN;let mx=0,my=0;for(let i=0;i<n;i++){mx+=xs[i];my+=ys[i]}mx/=n;my/=n;let sxy=0,sx=0,sy=0;for(let i=0;i<n;i++){const a=xs[i]-mx,b=ys[i]-my;sxy+=a*b;sx+=a*a;sy+=b*b}return sx&&sy?sxy/Math.sqrt(sx*sy):NaN};
+const fmt=v=>isNaN(v)?'—':(v<0?'−':'')+Math.abs(v).toFixed(2);
+const R=3.2;
+function axes(g,w,h,pad){const ix=x=>pad+(x+R)/(2*R)*(w-2*pad),iy=y=>h-pad-(y+R)/(2*R)*(h-2*pad);g.clearRect(0,0,w,h);g.strokeStyle=css('--line');g.lineWidth=1.5;g.beginPath();g.moveTo(ix(-R),iy(0));g.lineTo(ix(R),iy(0));g.moveTo(ix(0),iy(-R));g.lineTo(ix(0),iy(R));g.stroke();g.fillStyle=css('--soft');g.font='14px Inter, sans-serif';g.fillText('X',w-pad-4,iy(0)-8);g.fillText('Y',ix(0)+8,pad+10);return{ix,iy}}
+function colorFor(r){return r>=0?css('--navy'):css('--org')}
+
+/* tabs */
+const tabs=['slide','live','noise','anscombe'];let cur='slide';
+function show(t){if(!tabs.includes(t))t='slide';cur=t;for(const k of tabs){$('t-'+k).setAttribute('aria-selected',k===t);$('p-'+k).hidden=k!==t}if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);drawAll()}
+for(const k of tabs)$('t-'+k).addEventListener('click',()=>show(k));
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* 1 · slide rho */
+const N=300,Z1=[],Z2=[];for(let i=0;i<N;i++){Z1.push(gauss());Z2.push(gauss())}
+function draw1(){const rho=+$('r1').value,{g,w,h}=fit($('c1')),pad=24,{ix,iy}=axes(g,w,h,pad);const k=Math.sqrt(Math.max(0,1-rho*rho)),xs=[],ys=[];g.fillStyle=colorFor(rho);g.globalAlpha=.7;for(let i=0;i<N;i++){const x=Z1[i],y=rho*Z1[i]+k*Z2[i];xs.push(x);ys.push(y);g.beginPath();g.arc(ix(Math.max(-R,Math.min(R,x))),iy(Math.max(-R,Math.min(R,y))),Math.max(3,w/150),0,7);g.fill()}g.globalAlpha=1;g.strokeStyle=css('--ink');g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();g.moveTo(ix(-R),iy(-R*rho));g.lineTo(ix(R),iy(R*rho));g.stroke();g.setLineDash([]);
+$('r1v').textContent=fmt(rho);$('r1s').textContent=fmt(corr(xs,ys));const vp=2+2*rho,vm=2-2*rho;$('vp').textContent=vp.toFixed(2);$('vm').textContent=vm.toFixed(2);$('vpb').style.width=vp/4*100+'%';$('vmb').style.width=vm/4*100+'%'}
+$('r1').addEventListener('input',draw1);
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{$('r1').value=b.dataset.p;draw1()}));
+
+/* 2 · live stream */
+let lx=[],ly=[],hist=[],playing=true,target=0.7,hidden=false,acc=0,last=0;
+function reset2(){lx=[];ly=[];hist=[];$('mnote').innerHTML=hidden?'Guess the hidden <span class="m"><i>ρ</i></span> from the cloud, then press Reveal.':'Few points → <span class="m"><i>r</i></span> swings a lot. Many points → it settles near <span class="m"><i>ρ</i></span> (law of large numbers).'}
+function addSample(){const a=gauss(),b=gauss();lx.push(a);ly.push(target*a+Math.sqrt(1-target*target)*b);hist.push(corr(lx,ly))}
+function draw2(){const{g,w,h}=fit($('c2')),pad=24,{ix,iy}=axes(g,w,h,pad);const r=corr(lx,ly);g.fillStyle=css('--navy');for(let i=0;i<lx.length;i++){const fresh=i>=lx.length-3;g.globalAlpha=fresh?1:.55;g.fillStyle=fresh?css('--org'):css('--navy');g.beginPath();g.arc(ix(Math.max(-R,Math.min(R,lx[i]))),iy(Math.max(-R,Math.min(R,ly[i]))),fresh?Math.max(5,w/90):Math.max(3,w/150),0,7);g.fill()}g.globalAlpha=1;
+$('r2s').textContent=fmt(r);$('n2').textContent=lx.length;$('t2').textContent=hidden?'?':fmt(target);
+const c=fit($('c3')),G=c.g,W=c.w,H=c.h,p=8,yy=v=>H-p-(v+1)/2*(H-2*p);G.clearRect(0,0,W,H);G.strokeStyle=css('--line');G.lineWidth=1;G.beginPath();G.moveTo(p,yy(0));G.lineTo(W-p,yy(0));G.stroke();if(!hidden){G.strokeStyle=css('--org');G.setLineDash([5,5]);G.lineWidth=2;G.beginPath();G.moveTo(p,yy(target));G.lineTo(W-p,yy(target));G.stroke();G.setLineDash([])}
+const n=hist.length,M=Math.max(400,n);G.strokeStyle=css('--navy');G.lineWidth=2;G.beginPath();let st=false;for(let i=0;i<n;i++){const v=hist[i];if(isNaN(v))continue;const x=p+i/M*(W-2*p);st?G.lineTo(x,yy(v)):(G.moveTo(x,yy(v)),st=true)}G.stroke()}
+function tick(t){const dt=Math.min(100,t-(last||t));last=t;if(cur==='live'&&playing){acc+=dt;const step=lx.length<60?120:lx.length<200?40:15;while(acc>step){acc-=step;if(lx.length>=600)reset2();addSample()}draw2()}if(cur==='noise')draw4(dt);requestAnimationFrame(tick)}
+$('r2').addEventListener('input',()=>{target=+$('r2').value;hidden=false;$('mystery').innerHTML='Mystery <span class="m"><i>ρ</i></span>';reset2();draw2()});
+$('play').addEventListener('click',()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'});
+$('reset').addEventListener('click',()=>{reset2();draw2()});
+$('mystery').addEventListener('click',()=>{if(hidden){hidden=false;$('mystery').innerHTML='Mystery <span class="m"><i>ρ</i></span>';$('mnote').innerHTML='It was <span class="m"><i>ρ</i></span> = '+fmt(target)+'. How close was your guess?';draw2();return}hidden=true;target=Math.round((rnd()*1.8-.9)*20)/20;$('mystery').textContent='Reveal';reset2();draw2()});
+$('c2').addEventListener('pointerdown',e=>{const c=$('c2'),b=c.getBoundingClientRect(),pad=24,x=(e.clientX-b.left-pad)/(b.width-2*pad)*2*R-R,y=R-(e.clientY-b.top-pad)/(b.height-2*pad)*2*R;lx.push(x);ly.push(y);hist.push(corr(lx,ly));draw2()});
+
+/* 3 · noise cancelling */
+const L=240;let ph=0,C=[],E1=[],E2=[],buf=0;const bit=i=>((Math.floor(i/40)*7919)%3)?1:-1;
+for(let i=0;i<L;i++){C.push(gauss());E1.push(gauss());E2.push(gauss())}
+function draw4(dt){buf+=dt||0;while(buf>33){buf-=33;ph++;C.push(gauss());E1.push(gauss());E2.push(gauss());C.shift();E1.shift();E2.shift()}
+const rho=+$('r4').value,a=Math.sqrt(Math.abs(rho)),b=Math.sqrt(1-Math.abs(rho)),sg=rho<0?-1:1,amp=.45;
+const{g,w,h}=fit($('c4')),band=h/3,lane=(k,v)=>band*k+band/2-v*band*.22;g.clearRect(0,0,w,h);
+g.font='13px Inter, sans-serif';g.fillStyle=css('--soft');['wire 1','wire 2','received'].forEach((t,k)=>{g.fillText(t,8,band*k+16);g.strokeStyle=css('--line');g.lineWidth=1;g.beginPath();g.moveTo(0,band*k+band/2);g.lineTo(w,band*k+band/2);g.stroke()});
+const cols=['#8A9BAC','#B9A08C',css('--navy')];let s2=0,cnt=0;
+for(let k=0;k<3;k++){g.strokeStyle=cols[k];g.lineWidth=k===2?2.5:1.6;g.beginPath();for(let i=0;i<L;i++){const s=bit(i+ph),n1=amp*(a*C[i]+b*E1[i]),n2=amp*(sg*a*C[i]+b*E2[i]);const v=k===0?s+n1:k===1?-s+n2:((s+n1)-(-s+n2))/2;if(k===2){const d=(n1-n2)/amp;s2+=d*d;cnt++}const x=i/(L-1)*w;i?g.lineTo(x,lane(k,v)):g.moveTo(x,lane(k,v))}g.stroke()}
+['wire 1','wire 2','received'].forEach((t,k)=>{const tw=g.measureText(t).width;g.fillStyle=css('--card');g.fillRect(4,band*k+3,tw+8,18);g.fillStyle=css('--soft');g.fillText(t,8,band*k+16)});
+const f=2*(1-rho),mv=s2/cnt;$('r4v').textContent=fmt(rho);$('nf').textContent=f.toFixed(2);$('nfb').style.width=f/4*100+'%';$('nm').textContent=mv.toFixed(2);$('nmb').style.width=Math.min(100,mv/4*100)+'%'}
+
+/* 4 · Anscombe at any r */
+const AX=[10,8,13,9,11,14,6,4,12,7,5],X4=[8,8,8,8,8,8,8,19,8,8,8];
+const RES1=[8.04,6.95,7.58,8.81,8.33,9.96,7.24,4.26,10.84,4.82,5.68].map((y,i)=>y-(3+0.5*AX[i]));
+const N4=[6.58,5.76,7.71,8.84,8.47,7.04,5.25,0,5.56,7.91,6.89];
+const YM=7.5,VY=4.125;
+const mean=a=>a.reduce((p,q)=>p+q,0)/a.length;
+function orth(e,x){const xm=mean(x),xc=x.map(v=>v-xm);let em=mean(e),c=e.map(v=>v-em);const k=c.reduce((p,v,i)=>p+v*xc[i],0)/xc.reduce((p,v)=>p+v*v,0);return c.map((v,i)=>v-k*xc[i])}
+const SHAPES=[
+{x:AX,e:orth(RES1,AX)},
+{x:AX,e:orth(AX.map(v=>-((v-9)**2)),AX)},
+{x:AX,e:orth(AX.map(v=>v===13?1:0),AX)},
+{x:X4,e:(()=>{const m=mean(N4.filter((v,i)=>i!==7));return N4.map((v,i)=>i===7?0:v-m)})()}];
+function gen(k,r){const{x,e}=SHAPES[k],xm=mean(x),xc=x.map(v=>v-xm),sx=Math.sqrt(xc.reduce((p,v)=>p+v*v,0)/(x.length-1)),se=Math.sqrt(e.reduce((p,v)=>p+v*v,0)/(x.length-1)),sy=Math.sqrt(VY),b=r*sy/sx,g=Math.sqrt(Math.max(0,VY*(1-r*r)))/se;return x.map((xv,i)=>({x:xv,y:YM+b*xc[i]+g*e[i]}))}
+let qs=[[],[],[],[]],qdrag=null,arho=0.816;
+function stats(P){const n=P.length;let mx=0,my=0;for(const p of P){mx+=p.x;my+=p.y}mx/=n;my/=n;let sxx=0,syy=0,sxy=0;for(const p of P){sxx+=(p.x-mx)**2;syy+=(p.y-my)**2;sxy+=(p.x-mx)*(p.y-my)}const b=sxx?sxy/sxx:0;return{mx,my,vx:sxx/(n-1),vy:syy/(n-1),c:sxy/(n-1),r:sxx&&syy?sxy/Math.sqrt(sxx*syy):NaN,b,a:my-b*mx}}
+function regen(){arho=+$('ar').value;$('arv').textContent=fmt(arho);document.querySelectorAll('[data-ar]').forEach(b=>b.classList.toggle('pri',Math.abs(+b.dataset.ar-arho)<0.005));qs=[0,1,2,3].map(k=>gen(k,arho));draw5()}
+const QX0=2,QX1=20,QPAD=22;
+function qrange(){let lo=Infinity,hi=-Infinity;for(const P of qs)for(const p of P){lo=Math.min(lo,p.y);hi=Math.max(hi,p.y)}const pad=Math.max(1,(hi-lo)*.12);return[Math.min(2,lo-pad),Math.max(14,hi+pad)]}
+function qmap(w,h,Y0,Y1){return{px:x=>QPAD+(x-QX0)/(QX1-QX0)*(w-QPAD-10),py:y=>h-QPAD-(y-Y0)/(Y1-Y0)*(h-QPAD-26),ix:p=>QX0+(p-QPAD)/(w-QPAD-10)*(QX1-QX0),iy:p=>Y0+(h-QPAD-p)/(h-QPAD-26)*(Y1-Y0)}}
+let QY=[2,14];
+function draw5(){const cs=document.querySelectorAll('[data-q]');if(!cs[0].clientWidth)return;if(!qdrag)QY=qrange();const rows=[];
+cs.forEach(c=>{const k=+c.dataset.q,P=qs[k],{g,w,h}=fit(c),M=qmap(w,h,QY[0],QY[1]),S=stats(P);g.clearRect(0,0,w,h);
+g.strokeStyle=css('--line');g.lineWidth=1;for(let x=4;x<=20;x+=4){g.beginPath();g.moveTo(M.px(x),M.py(QY[0]));g.lineTo(M.px(x),M.py(QY[1]));g.stroke()}
+g.strokeStyle=css('--org');g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(M.px(QX0),M.py(S.a+S.b*QX0));g.lineTo(M.px(QX1),M.py(S.a+S.b*QX1));g.stroke();g.setLineDash([]);
+P.forEach((p,i)=>{const on=qdrag&&qdrag.k===k&&qdrag.i===i;g.fillStyle=on?css('--org'):css('--navy');g.beginPath();g.arc(M.px(p.x),M.py(p.y),on?8:Math.max(4,w/45),0,7);g.fill()});
+document.querySelector('[data-qr="'+k+'"]').textContent='r = '+fmt(S.r);
+rows.push('<tr><td>'+['I','II','III','IV'][k]+'</td><td>'+fmt(S.r)+'</td><td>'+S.my.toFixed(2)+'</td><td>'+S.vy.toFixed(2)+'</td><td>'+(S.vx+S.vy+2*S.c).toFixed(2)+'</td></tr>')});
+$('atb').innerHTML=rows.join('')}
+$('ar').addEventListener('input',regen);
+document.querySelectorAll('[data-ar]').forEach(b=>b.addEventListener('click',()=>{$('ar').value=b.dataset.ar;regen()}));
+$('a-reset').addEventListener('click',regen);
+document.querySelectorAll('[data-q]').forEach(c=>{const k=+c.dataset.q;
+const pos=e=>{const b=c.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top,M:qmap(b.width,b.height,QY[0],QY[1])}};
+c.addEventListener('pointerdown',e=>{const q=pos(e);let best=-1,bd=26*26;qs[k].forEach((p,i)=>{const d=(q.M.px(p.x)-q.x)**2+(q.M.py(p.y)-q.y)**2;if(d<bd){bd=d;best=i}});if(best<0)return;qdrag={k,i:best};c.setPointerCapture(e.pointerId);e.preventDefault();draw5()});
+c.addEventListener('pointermove',e=>{if(!qdrag||qdrag.k!==k)return;const q=pos(e),p=qs[k][qdrag.i];p.x=Math.max(QX0,Math.min(QX1,q.M.ix(q.x)));p.y=Math.max(QY[0],Math.min(QY[1],q.M.iy(q.y)));draw5()});
+const end=()=>{if(!qdrag)return;qdrag=null;draw5()};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end)});
+regen();
+
+function drawAll(){draw1();draw2();draw4(0);draw5()}
+const ro=new ResizeObserver(drawAll);['c1','c2','c3','c4'].forEach(id=>ro.observe($(id)));document.querySelectorAll('[data-q]').forEach(c=>ro.observe(c));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawAll);
+new MutationObserver(drawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+show(location.hash.slice(1)||'slide');
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
